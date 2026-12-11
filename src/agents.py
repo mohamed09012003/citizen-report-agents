@@ -1,0 +1,186 @@
+import ollama
+from pydantic import ValidationError
+
+from schemas import IntakeResult, TriageResult
+from tools import find_similar_tickets
+
+MODEL = "qwen2.5:7b"
+OPTIONS = {"temperature": 0}  # same input -> same answer (repeatable evaluation)
+MAX_TOOL_ROUNDS = 5  # safety limit so the agent cannot loop forever
+
+
+class AgentError(Exception):
+    """Raised when an agent fails to produce a valid answer."""
+
+
+# ---------------------------------------------------------------------------
+# 1. The agent loop (used by every agent)
+# ---------------------------------------------------------------------------
+
+
+def run_agent(system_prompt, user_message, output_model, tools=None):
+    """Run one agent: let it use tools, then make it fill out its form.
+
+    Returns:
+        (result, trace): the validated form, and a list of the tool calls made
+    """
+    tools = tools or []
+    available = {tool.__name__: tool for tool in tools}  # name -> function
+    trace = []  # record of tool calls
+
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_message},
+    ]
+
+    # --- Phase 1: tool phase ---
+    if tools:
+        for _ in range(MAX_TOOL_ROUNDS):
+            response = ollama.chat(
+                model=MODEL, messages=messages, tools=tools, options=OPTIONS
+            )
+            messages.append(response.message)
+
+            if not response.message.tool_calls:  # the AI is done with tools
+                break
+
+            for call in response.message.tool_calls:
+                name = call.function.name
+                args = call.function.arguments
+                if name in available:
+                    try:
+                        result = available[name](**args)
+                    except TypeError as e:  # wrong or missing arguments
+                        result = f"Error calling {name}: {e}"
+                else:
+                    result = f"Unknown tool '{name}'. Available tools: {', '.join(available)}."
+
+                trace.append({"tool": name, "args": args, "result": result})
+                messages.append({"role": "tool", "content": result, "tool_name": name})
+
+    # --- Phase 2: form phase ---
+    messages.append(
+        {
+            "role": "user",
+            "content": "Now give your final answer as JSON in the required format.",
+        }
+    )
+    response = ollama.chat(
+        model=MODEL,
+        messages=messages,
+        format=output_model.model_json_schema(),
+        options=OPTIONS,
+    )
+    try:
+        result = output_model.model_validate_json(response.message.content)
+    except ValidationError as e:
+        raise AgentError(f"Invalid answer from agent: {e}") from e
+
+    return result, trace
+
+
+# ---------------------------------------------------------------------------
+# 2. Instructions for each agent (the AI reads these)
+# ---------------------------------------------------------------------------
+
+INTAKE_PROMPT = """You read citizen reports sent to the city about problems in public spaces.
+Extract the key information.
+
+Rules:
+- Reports may be informal, angry, misspelled or in German. Always write the summary in English.
+- Copy the street name exactly as given after "Street:". Do not change its spelling.
+- danger_mentioned is true only if the report describes a risk to people's safety or health,
+  for example: someone was or could be injured, an accident, fire, gas smell, chemicals,
+  exposed or sparking cables, flooding, a blocked road or sidewalk, broken glass.
+- Annoyance, noise, dirt or ugliness alone is NOT danger.
+"""
+
+TRIAGE_PROMPT = """You classify citizen reports for the city's repair services.
+
+Categories:
+- pothole: holes, cracks or collapsed parts of roads
+- streetlight: street lamps that are broken, dark, flickering or damaged
+- garbage: litter, overflowing bins, illegal dumping
+- graffiti: graffiti, tags, stickers, sprayed paint
+- fallen_tree: fallen trees or branches, trees about to fall
+- water_leak: leaks, burst pipes, water coming out of the ground, dripping hydrants
+- noise: loud music, parties, construction noise, alarms, barking
+- other: anything else (benches, playgrounds, signs, abandoned cars, gas smells, questions)
+
+Urgency:
+- emergency: immediate danger to life or health (gas smell, sparking cables, collapsed road,
+  burst water main with flooding, chemical smell, tree with power line down)
+- high: risk of injury, or a road, path or crossing blocked or unsafe
+- medium: something does not work, but there is no direct risk
+- low: cosmetic or minor problems, or questions
+
+Steps:
+1. Decide the category.
+2. ALWAYS call find_similar_tickets with the street and the category to check for duplicates.
+3. If the tool returns an open ticket, set duplicate_of to its ticket ID. Otherwise set it to null.
+4. Decide the urgency.
+
+Examples:
+- "Huge pothole, a cyclist almost fell" -> pothole, high
+- "One lamp is flickering" -> streetlight, low
+- "Strong smell of gas near the school" -> other, emergency
+- "Bins overflowing, rats everywhere" -> garbage, medium
+"""
+
+
+# ---------------------------------------------------------------------------
+# 3. The agents
+# ---------------------------------------------------------------------------
+
+
+def intake_agent(report_text, street):
+    """Understand the report: problem, street, danger. No tools."""
+    message = f"Street: {street}\nReport: {report_text}"
+    return run_agent(INTAKE_PROMPT, message, IntakeResult)
+
+
+def triage_agent(intake):
+    """Classify the report and check for duplicates."""
+    message = (
+        f"Problem: {intake.problem}\n"
+        f"Street: {intake.street}\n"
+        f"Danger mentioned: {intake.danger_mentioned}\n"
+        f"Danger details: {intake.danger_details or 'none'}"
+    )
+    return run_agent(TRIAGE_PROMPT, message, TriageResult, tools=[find_similar_tickets])
+
+
+# ---------------------------------------------------------------------------
+# Quick test on a few reports from the dataset
+# ---------------------------------------------------------------------------
+
+if __name__ == "__main__":
+    import pandas as pd
+    from database import DATA_DIR, reset_database
+
+    reports = pd.read_csv(DATA_DIR / "reports.csv", encoding="utf-8-sig")
+    test_ids = [1, 5, 9, 11, 21]  # normal, duplicate, emergency, low, duplicate
+
+    for report_id in test_ids:
+        row = reports[reports["id"] == report_id].iloc[0]
+        reset_database()  # same starting city for every report
+
+        print("=" * 70)
+        print(f"Report {report_id}: {row['text']}")
+        try:
+            intake, _ = intake_agent(row["text"], row["street"])
+            print(f"  Intake : {intake}")
+
+            triage, trace = triage_agent(intake)
+            print(f"  Triage : {triage}")
+            print(f"  Tools  : {[t['tool'] for t in trace]}")
+        except AgentError as e:
+            print(f"  FAILED -> manual review: {e}")
+            continue
+
+        expected_dup = (
+            None if pd.isna(row["duplicate_of"]) else int(row["duplicate_of"])
+        )
+        print(
+            f"  Expected: {row['category']}, {row['urgency']}, duplicate_of={expected_dup}"
+        )
