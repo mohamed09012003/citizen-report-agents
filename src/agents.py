@@ -1,3 +1,10 @@
+from schemas import DispatchResult, IntakeResult, TriageResult
+from tools import (
+    create_ticket,
+    find_similar_tickets,
+    get_available_crews,
+    get_categories,
+)
 import ollama
 from pydantic import ValidationError
 
@@ -127,6 +134,18 @@ Examples:
 - "Bins overflowing, rats everywhere" -> garbage, medium
 """
 
+DISPATCH_PROMPT = """You dispatch repair work for the city. A report was already classified.
+Create a ticket and assign the nearest free crew.
+
+Steps:
+1. Call get_categories to find the department responsible for the category.
+2. Call get_available_crews with that department and the street.
+3. Choose the first crew in the list (the nearest). If no crews are available, use an empty crew.
+4. Call create_ticket exactly once with category, street, description, urgency, department and crew.
+5. If create_ticket says "Ticket NOT created", read the problems, fix them and try again.
+
+Only report what the tools really returned. Never invent a ticket number or a crew name.
+"""
 
 # ---------------------------------------------------------------------------
 # 3. The agents
@@ -148,6 +167,18 @@ def triage_agent(intake):
         f"Danger details: {intake.danger_details or 'none'}"
     )
     return run_agent(TRIAGE_PROMPT, message, TriageResult, tools=[find_similar_tickets])
+
+
+def dispatch_agent(triage, intake):
+    """Pick the department and nearest crew, then create the ticket."""
+    message = (
+        f"Category: {triage.category}\n"
+        f"Urgency: {triage.urgency}\n"
+        f"Street: {intake.street}\n"
+        f"Description: {intake.problem}"
+    )
+    tools = [get_categories, get_available_crews, create_ticket]
+    return run_agent(DISPATCH_PROMPT, message, DispatchResult, tools=tools)
 
 
 # ---------------------------------------------------------------------------
@@ -174,6 +205,12 @@ if __name__ == "__main__":
             triage, trace = triage_agent(intake)
             print(f"  Triage : {triage}")
             print(f"  Tools  : {[t['tool'] for t in trace]}")
+
+            if triage.duplicate_of is None:
+                dispatch, trace = dispatch_agent(triage, intake)
+                print(f"  Dispatch: {dispatch}")
+                print(f"  Tools   : {[t['tool'] for t in trace]}")
+                print(f"  Result  : {trace[-1]['result'] if trace else None}")
         except AgentError as e:
             print(f"  FAILED -> manual review: {e}")
             continue
