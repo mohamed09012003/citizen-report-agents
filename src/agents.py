@@ -1,4 +1,4 @@
-from schemas import DispatchResult, IntakeResult, TriageResult
+from schemas import DispatchResult, IntakeResult, ReplyResult, TriageResult
 from tools import (
     create_ticket,
     find_similar_tickets,
@@ -8,8 +8,6 @@ from tools import (
 import ollama
 from pydantic import ValidationError
 
-from schemas import IntakeResult, TriageResult
-from tools import find_similar_tickets
 
 MODEL = "qwen2.5:7b"
 OPTIONS = {"temperature": 0}  # same input -> same answer (repeatable evaluation)
@@ -147,6 +145,17 @@ Steps:
 Only report what the tools really returned. Never invent a ticket number or a crew name.
 """
 
+REPLY_PROMPT = """You write the reply to a citizen who reported a problem to the city.
+
+Rules:
+- Maximum 3 short sentences. Friendly and polite, no jargon.
+- Reply in the same language as the citizen's report (English or German).
+- Use ONLY the facts in the situation. Never invent ticket numbers, crew names or repair times.
+- If a ticket was created, mention its number. If it is a duplicate, say the problem is
+  already known and give the existing ticket number.
+- If the situation says a human will review it, say so honestly. Do not promise a repair date.
+- Reply in the language of the Report line: a German report gets a German reply, an English report gets an English reply.
+"""
 # ---------------------------------------------------------------------------
 # 3. The agents
 # ---------------------------------------------------------------------------
@@ -179,6 +188,11 @@ def dispatch_agent(triage, intake):
     )
     tools = [get_categories, get_available_crews, create_ticket]
     return run_agent(DISPATCH_PROMPT, message, DispatchResult, tools=tools)
+
+
+def reply_agent(situation):
+    """Write the message to the citizen. No tools: it only phrases facts from Python."""
+    return run_agent(REPLY_PROMPT, situation, ReplyResult)
 
 
 # ---------------------------------------------------------------------------
@@ -221,3 +235,14 @@ if __name__ == "__main__":
         print(
             f"  Expected: {row['category']}, {row['urgency']}, duplicate_of={expected_dup}"
         )
+
+    print("=" * 70)
+    print("Reply agent test")
+    situations = [
+        "Report: Huge pothole on Feldstraße.\nOutcome: new ticket #21 created, crew Road Crew 2 assigned.",
+        "Report: Loch in der Straße auf der Ringstraße.\nOutcome: duplicate, the problem is already known as ticket #7.",
+        "Report: Strange smell near the school.\nOutcome: could not be classified automatically, a city employee will review it.",
+    ]
+    for s in situations:
+        reply, _ = reply_agent(s)
+        print(f"  {reply.message}\n")
