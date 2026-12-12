@@ -340,17 +340,30 @@ if __name__ == "__main__":
     def show(name, info):
         print(f"[{name}] {info}")
 
-    result = process_report(
-        "There's a huge pothole on Feldstraße right in front of the bakery. A cyclist almost fell!",
-        "Feldstraße",
-        on_step=show,
-    )
-    print("\noutcome:", result["outcome"], "| ticket:", result["ticket_id"])
-    print("fallbacks:", result["fallbacks"], "| seconds:", result["seconds"])
-
-    print("department:", result["department"], "| crew:", result["crew"])
-    print(
-        "tickets in database:",
-        get_connection().execute("SELECT COUNT(*) FROM tickets").fetchone()[0],
-    )
-    print("reply:", result["reply"])
+    demo = [
+        (
+            "There's a huge pothole on Feldstraße right in front of the bakery. A cyclist almost fell!",
+            "Feldstraße",
+        ),
+        (
+            "Deep hole in the asphalt on Ringstraße at the roundabout, my car tyre was damaged",
+            "Ringstraße",
+        ),
+        (
+            "Strong smell of gas near the school, and I can hear a hissing sound from the pipe.",
+            "Schulstraße",
+        ),
+        (
+            "Auf dem Eichenweg liegt seit Tagen Müll neben den Tonnen, es stinkt furchtbar.",
+            "Eichenweg",
+        ),
+        ("Something is wrong on my street.", "Mühlenweg"),
+    ]
+    for text, street in demo:
+        reset_database()  # same starting city for every report
+        r = process_report(text, street)
+        print(
+            f"{street:12} -> {r['outcome']:13} {r['category']}/{r['urgency']} "
+            f"ticket={r['ticket_id']} dup={r['duplicate_of']} crew={r['crew']}"
+        )
+        print(f"   reply: {r['reply']}")
