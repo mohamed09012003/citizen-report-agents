@@ -1,5 +1,33 @@
 import time
 from agents import AgentError, intake_agent, triage_agent
+from database import department_for_category, save_ticket
+
+# Words that signal danger to life. If one appears, a human must look at the report.
+EMERGENCY_KEYWORDS = [
+    "gas",
+    "spark",
+    "fire",
+    "smoke",
+    "chemical",
+    "explosion",
+    "power line",
+    "collapsed",
+    "flooding",
+    "burst",
+    "funken",
+    "feuer",
+    "rauch",
+    "gasgeruch",  # German
+]
+
+
+def find_emergency_keyword(text):
+    """Return the first emergency keyword found in the text, or None."""
+    text = text.lower()
+    for word in EMERGENCY_KEYWORDS:
+        if word in text:
+            return word
+    return None
 
 
 def _finish(result, start):
@@ -23,6 +51,7 @@ def process_report(report_text, street, on_step=None, with_reply=True):
         "outcome": None,  # dispatched / duplicate / emergency / manual_review
         "category": None,
         "urgency": None,
+        "ai_urgency": None,  # what the triage agent said, before the safety net
         "duplicate_of": None,
         "ticket_id": None,
         "department": None,
@@ -55,17 +84,53 @@ def process_report(report_text, street, on_step=None, with_reply=True):
     result["urgency"] = triage.urgency
     result["duplicate_of"] = triage.duplicate_of
     step("triage", triage)
+
+    # --- 3. Safety net (plain Python rules, not AI) ---
+    result["ai_urgency"] = triage.urgency
+    keyword = find_emergency_keyword(report_text)
+    if triage.urgency != "emergency" and keyword and intake.danger_mentioned:
+        result["urgency"] = "emergency"
+        result["fallbacks"].append(
+            f"safety net: found '{keyword}', urgency {triage.urgency} -> emergency"
+        )
+    step("safety", {"keyword": keyword, "urgency": result["urgency"]})
+
+    # --- 4. Emergency: a human takes over, no crew, no dispatch agent ---
+    if result["urgency"] == "emergency":
+        result["department"] = department_for_category(triage.category)
+        result["ticket_id"] = save_ticket(
+            triage.category,
+            street,
+            intake.problem,
+            "emergency",
+            result["department"],
+            "escalated",
+        )
+        result["outcome"] = "emergency"
+        step("emergency", f"Ticket #{result['ticket_id']} escalated to a human")
+        return _finish(result, start)
+
     return _finish(result, start)
 
 
 if __name__ == "__main__":
+    from database import get_connection, reset_database
+
+    reset_database()  # fresh city, so the new ticket is always #21
 
     def show(name, info):
         print(f"[{name}] {info}")
 
     result = process_report(
-        "There's a huge pothole on Feldstraße right in front of the bakery. A cyclist almost fell!",
-        "Feldstraße",
+        "Strong smell of gas near the school, and I can hear a hissing sound from the pipe.",
+        "Schulstraße",
         on_step=show,
     )
-    print("\noutcome:", result["outcome"], "| seconds:", result["seconds"])
+    print("\noutcome:", result["outcome"], "| ticket:", result["ticket_id"])
+
+    row = (
+        get_connection()
+        .execute("SELECT * FROM tickets WHERE ticket_id = ?", (result["ticket_id"],))
+        .fetchone()
+    )
+    print(dict(row))

@@ -1,5 +1,6 @@
 import sqlite3
 from pathlib import Path
+from datetime import date
 
 import pandas as pd
 
@@ -7,6 +8,40 @@ import pandas as pd
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
 DB_PATH = DATA_DIR / "city.db"
+
+
+def department_for_category(category):
+    """Return the department responsible for a category (or None)."""
+    conn = get_connection()
+    row = conn.execute(
+        "SELECT name FROM departments WHERE category = ?", (category,)
+    ).fetchone()
+    conn.close()
+    return row["name"] if row else None
+
+
+def save_ticket(category, street, description, urgency, department, status, crew=None):
+    """Insert a ticket with any status (used by Python, not by the AI). Returns the ticket ID."""
+    conn = get_connection()
+    cursor = conn.execute(
+        """INSERT INTO tickets
+           (category, street, description, urgency, department, crew, status, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        (
+            category,
+            street,
+            description,
+            urgency,
+            department,
+            crew,
+            status,
+            date.today().isoformat(),
+        ),
+    )
+    conn.commit()
+    ticket_id = cursor.lastrowid
+    conn.close()
+    return ticket_id
 
 
 def get_connection():
@@ -112,4 +147,16 @@ if __name__ == "__main__":
     print("\nOpen tickets on Ringstraße:")
     for row in conn.execute("SELECT * FROM tickets WHERE street = 'Ringstraße'"):
         print(dict(row))
+
+        print("\nDepartment for 'pothole':", department_for_category("pothole"))
+    new_id = save_ticket(
+        "other",
+        "Schulstraße",
+        "Gas smell",
+        "emergency",
+        department_for_category("other"),
+        "escalated",
+    )
+    print("Saved ticket:", new_id)
+
     conn.close()
