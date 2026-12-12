@@ -1,6 +1,6 @@
 import time
 import re
-from agents import AgentError, dispatch_agent, intake_agent, triage_agent
+from agents import AgentError, dispatch_agent, intake_agent, reply_agent, triage_agent
 from database import department_for_category, get_connection, get_ticket, save_ticket
 from tools import create_ticket, nearest_free_crew
 
@@ -57,6 +57,67 @@ def find_created_ticket(trace):
     return None
 
 
+def template_reply(result):
+    """A fixed reply for the citizen, used when the reply agent fails."""
+    outcome = result["outcome"]
+    if outcome == "dispatched":
+        return (
+            f"Thank you for your report. Ticket #{result['ticket_id']} was created "
+            f"for the {result['category']} on {result['street']} and passed to "
+            f"{result['department']}."
+        )
+    if outcome == "duplicate":
+        return (
+            f"Thank you for your report. This problem is already known as ticket "
+            f"#{result['duplicate_of']}, so no new ticket was created."
+        )
+    if outcome == "emergency":
+        return (
+            f"Thank you for your report. Ticket #{result['ticket_id']} was escalated "
+            "and a city employee will look at it urgently."
+        )
+    return (
+        "Thank you for your report. A city employee will review it and get back to you."
+    )
+
+
+def describe_outcome(result):
+    """The verified facts for the reply agent, as plain text."""
+    outcome = result["outcome"]
+    if outcome == "dispatched":
+        crew = result["crew"] or "no crew is free yet, the ticket waits in the queue"
+        return (
+            f"new ticket #{result['ticket_id']} created for {result['category']} "
+            f"on {result['street']}, assigned to: {crew}"
+        )
+    if outcome == "duplicate":
+        return f"duplicate, the problem is already known as ticket #{result['duplicate_of']}"
+    if outcome == "emergency":
+        return (
+            f"emergency, ticket #{result['ticket_id']} was escalated to a city employee "
+            "who will handle it urgently. Do not promise a repair time"
+        )
+    return "could not be classified automatically, a city employee will review it"
+
+
+def _add_reply(result, on_step=None):
+    """Write the reply to the citizen: the AI first, the template if the AI fails."""
+    situation = f"Report: {result['report_text']}\nOutcome: {describe_outcome(result)}"
+    try:
+        reply, _ = reply_agent(situation)
+        text = reply.message
+    except AgentError as e:
+        result["fallbacks"].append(f"reply failed: {e}")
+        text = template_reply(result)
+
+    if result["outcome"] == "emergency":  # Python adds this, never the AI
+        text = "If anyone is in immediate danger, call 112 now. " + text
+
+    result["reply"] = text
+    if on_step:
+        on_step("reply", text)
+
+
 def _finish(result, start):
     """Add the elapsed time to the result and return it."""
     result["seconds"] = round(time.time() - start, 1)
@@ -73,7 +134,7 @@ def _send_to_review(result, street, report_text, reason):
     result["outcome"] = "manual_review"
 
 
-def process_report(report_text, street, on_step=None, with_reply=True):
+def _process(report_text, street, on_step=None):
     """Run one citizen report through all agents and return what happened."""
     start = time.time()
 
@@ -208,6 +269,17 @@ def process_report(report_text, street, on_step=None, with_reply=True):
     return _finish(result, start)
 
 
+def process_report(
+    report_text, street, on_step=None, with_reply=True
+):  # NEW, no indent
+    """Run one citizen report through all agents and return what happened."""
+    start = time.time()
+    result = _process(report_text, street, on_step)
+    if with_reply:
+        _add_reply(result, on_step)
+    return _finish(result, start)
+
+
 if __name__ == "__main__":
     from database import get_connection, reset_database
 
@@ -229,3 +301,4 @@ if __name__ == "__main__":
         "tickets in database:",
         get_connection().execute("SELECT COUNT(*) FROM tickets").fetchone()[0],
     )
+    print("reply:", result["reply"])
