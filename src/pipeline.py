@@ -2,6 +2,7 @@ import time
 import re
 from agents import AgentError, dispatch_agent, intake_agent, triage_agent
 from database import department_for_category, get_connection, get_ticket, save_ticket
+from tools import create_ticket, nearest_free_crew
 
 # Words that signal danger to life. If one appears, a human must look at the report.
 EMERGENCY_KEYWORDS = [
@@ -180,6 +181,30 @@ def process_report(report_text, street, on_step=None, with_reply=True):
     else:
         step("dispatch", "no ticket created")
 
+        # --- Fallback: the agent created no ticket, so Python dispatches ---
+    if result["ticket_id"] is None:
+        department = department_for_category(triage.category)
+        crew = nearest_free_crew(department, street)
+        text = create_ticket(
+            triage.category,
+            street,
+            intake.problem,
+            triage.urgency,
+            department,
+            crew or "",
+        )
+        call = {"tool": "create_ticket", "args": "python fallback", "result": text}
+        result["tool_calls"].append(call)
+        result["ticket_id"] = find_created_ticket([call])
+        if result["ticket_id"] is None:
+            _send_to_review(
+                result, street, report_text, f"fallback dispatch failed: {text}"
+            )
+            step("manual_review", f"Ticket #{result['ticket_id']} sent to review")
+            return _finish(result, start)
+        result["fallbacks"].append(
+            "agent created no ticket, python fallback dispatch used"
+        )
     return _finish(result, start)
 
 

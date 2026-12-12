@@ -30,6 +30,29 @@ def _find_street(conn, street):
     ).fetchone()
 
 
+def nearest_free_crew(department, street):
+    """Return the name of the nearest free crew of a department, or None."""
+    conn = get_connection()
+    target = _find_street(conn, street)
+    crews = conn.execute(
+        """SELECT c.name, s.latitude, s.longitude FROM crews c
+           JOIN streets s ON s.name = c.base_street
+           WHERE c.department = ? AND c.available = 1""",
+        (department,),
+    ).fetchall()
+    conn.close()
+
+    if target is None or not crews:
+        return None
+    best = min(
+        crews,
+        key=lambda c: _distance_km(
+            c["latitude"], c["longitude"], target["latitude"], target["longitude"]
+        ),
+    )
+    return best["name"]
+
+
 # ---------- Tools (given to the agents) ----------
 
 
@@ -221,6 +244,10 @@ if __name__ == "__main__":
     from database import reset_database
 
     reset_database()
+
+    print(nearest_free_crew("Road Maintenance", "Feldstraße"))  # Road Crew 2
+    print(nearest_free_crew("Street Lighting", "Eichenweg"))  # Lighting Crew 1
+    print(nearest_free_crew("Road Maintenance", "Fakestraße"))  # None
 
     print(get_categories(), "\n")
     print(find_similar_tickets("Ringstraße", "pothole"), "\n")  # duplicate
