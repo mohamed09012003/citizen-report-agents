@@ -36,6 +36,16 @@ def _finish(result, start):
     return result
 
 
+def _send_to_review(result, street, report_text, reason):
+    """An agent failed: save the report as a 'review' ticket so a human sees it."""
+    result["fallbacks"].append(reason)
+    result["department"] = department_for_category("other")
+    result["ticket_id"] = save_ticket(
+        "other", street, report_text, None, result["department"], "review"
+    )
+    result["outcome"] = "manual_review"
+
+
 def process_report(report_text, street, on_step=None, with_reply=True):
     """Run one citizen report through all agents and return what happened."""
     start = time.time()
@@ -66,8 +76,8 @@ def process_report(report_text, street, on_step=None, with_reply=True):
     try:
         intake, trace = intake_agent(report_text, street)
     except AgentError as e:
-        result["fallbacks"].append(f"intake failed: {e}")
-        result["outcome"] = "manual_review"
+        _send_to_review(result, street, report_text, f"intake failed: {e}")
+        step("manual_review", f"Ticket #{result['ticket_id']} sent to review")
         return _finish(result, start)
     result["tool_calls"] += trace  # intake has no tools, so this stays empty
     step("intake", intake)
@@ -76,8 +86,8 @@ def process_report(report_text, street, on_step=None, with_reply=True):
     try:
         triage, trace = triage_agent(intake)
     except AgentError as e:
-        result["fallbacks"].append(f"triage failed: {e}")
-        result["outcome"] = "manual_review"
+        _send_to_review(result, street, report_text, f"triage failed: {e}")
+        step("manual_review", f"Ticket #{result['ticket_id']} sent to review")
         return _finish(result, start)
     result["tool_calls"] += trace
     result["category"] = triage.category
@@ -122,11 +132,12 @@ if __name__ == "__main__":
         print(f"[{name}] {info}")
 
     result = process_report(
-        "Strong smell of gas near the school, and I can hear a hissing sound from the pipe.",
-        "Schulstraße",
+        "There's a huge pothole on Feldstraße right in front of the bakery.",
+        "Feldstraße",
         on_step=show,
     )
     print("\noutcome:", result["outcome"], "| ticket:", result["ticket_id"])
+    print("fallbacks:", result["fallbacks"])
 
     row = (
         get_connection()
