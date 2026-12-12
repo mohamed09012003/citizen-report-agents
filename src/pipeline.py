@@ -1,6 +1,6 @@
 import time
 from agents import AgentError, intake_agent, triage_agent
-from database import department_for_category, save_ticket
+from database import department_for_category, get_connection, save_ticket
 
 # Words that signal danger to life. If one appears, a human must look at the report.
 EMERGENCY_KEYWORDS = [
@@ -28,6 +28,21 @@ def find_emergency_keyword(text):
         if word in text:
             return word
     return None
+
+
+def confirm_duplicate(ticket_id, street, category):
+    """Check in the database that the AI's duplicate claim is true."""
+    if ticket_id is None:
+        return False
+    conn = get_connection()
+    row = conn.execute(
+        """SELECT 1 FROM tickets
+           WHERE ticket_id = ? AND status = 'open'
+             AND LOWER(street) = LOWER(?) AND category = ?""",
+        (ticket_id, street, category),
+    ).fetchone()
+    conn.close()
+    return row is not None
 
 
 def _finish(result, start):
@@ -120,6 +135,18 @@ def process_report(report_text, street, on_step=None, with_reply=True):
         step("emergency", f"Ticket #{result['ticket_id']} escalated to a human")
         return _finish(result, start)
 
+        # --- 5. Duplicate check: Python confirms the AI's claim ---
+    if triage.duplicate_of is not None:
+        if confirm_duplicate(triage.duplicate_of, street, triage.category):
+            result["outcome"] = "duplicate"
+            step("duplicate", f"Already known as ticket #{triage.duplicate_of}")
+            return _finish(result, start)
+        result["duplicate_of"] = None  # the claim was wrong, so drop it
+        result["fallbacks"].append(
+            f"ignored duplicate claim #{triage.duplicate_of}: "
+            "ticket is not open or street/category differ"
+        )
+
     return _finish(result, start)
 
 
@@ -132,16 +159,9 @@ if __name__ == "__main__":
         print(f"[{name}] {info}")
 
     result = process_report(
-        "There's a huge pothole on Feldstraße right in front of the bakery.",
-        "Feldstraße",
+        "Deep hole in the asphalt on Ringstraße at the roundabout, my car tyre was damaged",
+        "Ringstraße",
         on_step=show,
     )
-    print("\noutcome:", result["outcome"], "| ticket:", result["ticket_id"])
-    print("fallbacks:", result["fallbacks"])
-
-    row = (
-        get_connection()
-        .execute("SELECT * FROM tickets WHERE ticket_id = ?", (result["ticket_id"],))
-        .fetchone()
-    )
-    print(dict(row))
+    print("\noutcome:", result["outcome"], "| duplicate_of:", result["duplicate_of"])
+    print("ticket_id:", result["ticket_id"], "| fallbacks:", result["fallbacks"])
