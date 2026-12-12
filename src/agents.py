@@ -79,7 +79,9 @@ def run_agent(system_prompt, user_message, output_model, tools=None):
     try:
         result = output_model.model_validate_json(response.message.content)
     except ValidationError as e:
-        raise AgentError(f"Invalid answer from agent: {e}") from e
+        error = AgentError(f"Invalid answer from agent: {e}")
+        error.trace = trace  # the tools may already have done real work
+        raise error from e
 
     return result, trace
 

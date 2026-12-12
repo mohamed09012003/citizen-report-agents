@@ -1,6 +1,7 @@
 import time
-from agents import AgentError, intake_agent, triage_agent
-from database import department_for_category, get_connection, save_ticket
+import re
+from agents import AgentError, dispatch_agent, intake_agent, triage_agent
+from database import department_for_category, get_connection, get_ticket, save_ticket
 
 # Words that signal danger to life. If one appears, a human must look at the report.
 EMERGENCY_KEYWORDS = [
@@ -43,6 +44,16 @@ def confirm_duplicate(ticket_id, street, category):
     ).fetchone()
     conn.close()
     return row is not None
+
+
+def find_created_ticket(trace):
+    """Search the tool calls for a real 'Ticket #N created' message. Returns N or None."""
+    for call in reversed(trace):  # newest first: the agent may have retried
+        if call["tool"] == "create_ticket":
+            match = re.search(r"Ticket #(\d+) created", call["result"])
+            if match:
+                return int(match.group(1))
+    return None
 
 
 def _finish(result, start):
@@ -147,6 +158,28 @@ def process_report(report_text, street, on_step=None, with_reply=True):
             "ticket is not open or street/category differ"
         )
 
+        # --- 6. Dispatch agent: it creates the ticket with its tools ---
+    try:
+        dispatch, trace = dispatch_agent(triage, intake)
+        result["tool_calls"] += trace
+        result["ticket_id"] = find_created_ticket(
+            trace
+        )  # the tool's word, not the AI's
+    except AgentError as e:
+        result["fallbacks"].append(f"dispatch failed: {e}")
+        trace = getattr(e, "trace", [])  # tools may have run before the form failed
+        result["tool_calls"] += trace
+        result["ticket_id"] = find_created_ticket(trace)
+
+    if result["ticket_id"] is not None:
+        ticket = get_ticket(result["ticket_id"])  # the database is the truth
+        result["department"] = ticket["department"]
+        result["crew"] = ticket["crew"]
+        result["outcome"] = "dispatched"
+        step("dispatch", f"Ticket #{result['ticket_id']} created")
+    else:
+        step("dispatch", "no ticket created")
+
     return _finish(result, start)
 
 
@@ -159,9 +192,15 @@ if __name__ == "__main__":
         print(f"[{name}] {info}")
 
     result = process_report(
-        "Deep hole in the asphalt on Ringstraße at the roundabout, my car tyre was damaged",
-        "Ringstraße",
+        "There's a huge pothole on Feldstraße right in front of the bakery. A cyclist almost fell!",
+        "Feldstraße",
         on_step=show,
     )
-    print("\noutcome:", result["outcome"], "| duplicate_of:", result["duplicate_of"])
-    print("ticket_id:", result["ticket_id"], "| fallbacks:", result["fallbacks"])
+    print("\noutcome:", result["outcome"], "| ticket:", result["ticket_id"])
+    print("fallbacks:", result["fallbacks"], "| seconds:", result["seconds"])
+
+    print("department:", result["department"], "| crew:", result["crew"])
+    print(
+        "tickets in database:",
+        get_connection().execute("SELECT COUNT(*) FROM tickets").fetchone()[0],
+    )

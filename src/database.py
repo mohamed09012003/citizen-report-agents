@@ -126,6 +126,16 @@ def load_data(conn):
     conn.commit()
 
 
+def get_ticket(ticket_id):
+    """Return one ticket as a dict, or None if it does not exist."""
+    conn = get_connection()
+    row = conn.execute(
+        "SELECT * FROM tickets WHERE ticket_id = ?", (ticket_id,)
+    ).fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
 def reset_database():
     """Delete the database and rebuild it from the CSV files (the starting state)."""
     if DB_PATH.exists():
