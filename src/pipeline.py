@@ -1,7 +1,15 @@
 import time
+from datetime import datetime
+import csv
 import re
 from agents import AgentError, dispatch_agent, intake_agent, reply_agent, triage_agent
-from database import department_for_category, get_connection, get_ticket, save_ticket
+from database import (
+    PROJECT_ROOT,
+    department_for_category,
+    get_connection,
+    get_ticket,
+    save_ticket,
+)
 from tools import create_ticket, nearest_free_crew
 
 # Words that signal danger to life. If one appears, a human must look at the report.
@@ -116,6 +124,50 @@ def _add_reply(result, on_step=None):
     result["reply"] = text
     if on_step:
         on_step("reply", text)
+
+
+LOG_FILE = PROJECT_ROOT / "logs" / "decisions.csv"
+
+
+def log_decision(result):
+    """Append one row per report to logs/decisions.csv."""
+    LOG_FILE.parent.mkdir(exist_ok=True)
+    is_new = not LOG_FILE.exists()
+    with open(LOG_FILE, "a", newline="", encoding="utf-8-sig") as f:
+        writer = csv.writer(f)
+        if is_new:
+            writer.writerow(
+                [
+                    "time",
+                    "report",
+                    "street",
+                    "outcome",
+                    "category",
+                    "ai_urgency",
+                    "urgency",
+                    "duplicate_of",
+                    "ticket_id",
+                    "crew",
+                    "seconds",
+                    "fallbacks",
+                ]
+            )
+        writer.writerow(
+            [
+                datetime.now().isoformat(timespec="seconds"),
+                result["report_text"],
+                result["street"],
+                result["outcome"],
+                result["category"],
+                result["ai_urgency"],
+                result["urgency"],
+                result["duplicate_of"],
+                result["ticket_id"],
+                result["crew"],
+                result["seconds"],
+                " | ".join(result["fallbacks"]),
+            ]
+        )
 
 
 def _finish(result, start):
@@ -269,15 +321,15 @@ def _process(report_text, street, on_step=None):
     return _finish(result, start)
 
 
-def process_report(
-    report_text, street, on_step=None, with_reply=True
-):  # NEW, no indent
+def process_report(report_text, street, on_step=None, with_reply=True):
     """Run one citizen report through all agents and return what happened."""
     start = time.time()
-    result = _process(report_text, street, on_step)
+    result = _process(report_text, street, on_step)  # intake, triage, rules, dispatch
     if with_reply:
         _add_reply(result, on_step)
-    return _finish(result, start)
+    _finish(result, start)  # seconds now include the reply
+    log_decision(result)
+    return result
 
 
 if __name__ == "__main__":
