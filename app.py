@@ -1,5 +1,7 @@
 import sys
 from pathlib import Path
+import folium  # noqa: E402
+from streamlit_folium import st_folium  # noqa: E402
 
 # The code in src/ imports its own modules by plain name (import database, ...),
 # so src/ has to be on Python's search path.
@@ -149,6 +151,50 @@ def show_queue(title, rows, box, empty_text):
         )
 
 
+URGENCY_COLORS = {
+    "emergency": "#dc3c3d",
+    "high": "#f18a59",
+    "medium": "#fbb315",
+    "low": "#0aac23",
+}
+NOT_RATED = "#8a8a8a"
+
+
+def show_map():
+    """A map with one dot per unfinished ticket, coloured by urgency."""
+    conn = get_connection()
+    points = pd.read_sql_query(
+        """SELECT t.ticket_id, t.category, t.street, t.urgency, t.status,
+                  s.latitude, s.longitude
+           FROM tickets t JOIN streets s ON s.name = t.street
+           WHERE t.status != 'fixed'""",
+        conn,
+    )
+    conn.close()
+
+    city_map = folium.Map(location=[50.9285, 6.9423], zoom_start=13)  # near Cologne
+    for p in points.itertuples():
+        urgency = p.urgency if isinstance(p.urgency, str) else None
+        folium.CircleMarker(
+            location=[p.latitude, p.longitude],
+            radius=9,
+            color=URGENCY_COLORS.get(urgency, NOT_RATED),
+            fill=True,
+            fill_opacity=0.85,
+            tooltip=f"#{p.ticket_id} {p.category} on {p.street} ({urgency or 'not rated'}, {p.status})",
+        ).add_to(city_map)
+
+    st.markdown(
+        "<span style='color:#dc3c3d'>●</span> emergency &nbsp; "
+        "<span style='color:#f18a59'>●</span> high &nbsp; "
+        "<span style='color:#fbb315'>●</span> medium &nbsp; "
+        "<span style='color:#0aac23'>●</span> low &nbsp; "
+        "<span style='color:#8a8a8a'>●</span> not rated (starting data)",
+        unsafe_allow_html=True,
+    )
+    st_folium(city_map, height=420, use_container_width=True, returned_objects=[])
+
+
 def page_dashboard():
     st.title("Operator dashboard")
 
@@ -179,6 +225,9 @@ def page_dashboard():
             st.warning,
             "Nothing to review.",
         )
+
+    st.subheader("Map of unfinished tickets")
+    show_map()
 
     st.subheader("All tickets")
     st.dataframe(tickets, hide_index=True, width="stretch")
