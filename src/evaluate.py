@@ -54,6 +54,49 @@ def compute_metrics(truth, results):
     }
 
 
+def agent_extra_metrics(truth, agents):
+    """Metrics that only exist for the agent system."""
+    df = truth.merge(agents, on="id", suffixes=("_true", "_pred"))
+    n = len(df)
+    real_emergency = df["is_emergency"] == 1
+    ai_caught = (df["ai_urgency"] == "emergency") & real_emergency
+    return {
+        "manual_review_rate": _ratio((df["outcome"] == "manual_review").sum(), n),
+        "fallback_rate": _ratio((df["fallbacks"].fillna("") != "").sum(), n),
+        "duplicate_check_used_rate": _ratio(df["used_duplicate_check"].sum(), n),
+        "seconds_per_report": round(df["seconds"].mean(), 1),
+        "emergency_recall_without_safety_net": _ratio(
+            ai_caught.sum(), real_emergency.sum()
+        ),
+    }
+
+
+def save_metrics(reports, baseline, agents):
+    """Write the comparison table to results/metrics.csv and results/metrics.md."""
+    base = compute_metrics(reports, baseline)
+    ag = compute_metrics(reports, agents)
+    rows = [{"metric": k, "baseline": base[k], "agents": ag[k]} for k in base]
+    rows += [
+        {"metric": k, "baseline": None, "agents": v}
+        for k, v in agent_extra_metrics(reports, agents).items()
+    ]
+    table = pd.DataFrame(rows)
+    table.to_csv(RESULTS_DIR / "metrics.csv", index=False, encoding="utf-8-sig")
+
+    lines = [
+        "# Evaluation results",
+        "",
+        f"{len(agents)} labeled reports. The baseline uses keyword rules, the agents use qwen2.5:7b.",
+        "",
+        "| Metric | Baseline | Agents |",
+        "|---|---|---|",
+    ]
+    for _, r in table.iterrows():
+        baseline_value = "-" if pd.isna(r["baseline"]) else r["baseline"]
+        lines.append(f"| {r['metric']} | {baseline_value} | {r['agents']} |")
+    (RESULTS_DIR / "metrics.md").write_text("\n".join(lines), encoding="utf-8")
+
+
 def load_reports():
     """The 60 labeled reports."""
     return pd.read_csv(DATA_DIR / "reports.csv", encoding="utf-8-sig")
@@ -168,6 +211,11 @@ def main():
         print(f"\nAgents ({len(agents)} reports):")
         for name, value in compute_metrics(reports, agents).items():
             print(f"  {name:22} {value}")
+        print("\nAgent-only metrics:")
+        for name, value in agent_extra_metrics(reports, agents).items():
+            print(f"  {name:36} {value}")
+        save_metrics(reports, baseline, agents)
+        print("\nSaved results/metrics.csv and results/metrics.md")
 
 
 if __name__ == "__main__":
