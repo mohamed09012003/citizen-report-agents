@@ -1,3 +1,61 @@
 ﻿id,category,urgency,ai_urgency,department,duplicate_of,outcome,ticket_id,fallbacks,used_duplicate_check,seconds
 1,pothole,high,high,Road Maintenance,,dispatched,21,,True,23.8
 2,pothole,medium,medium,Road Maintenance,,dispatched,21,,True,17.8
+3,pothole,high,high,Road Maintenance,,dispatched,21,,True,18.9
+4,pothole,medium,medium,Road Maintenance,1,duplicate,,,True,6.1
+5,pothole,medium,medium,Road Maintenance,7,duplicate,,,True,6.0
+6,pothole,medium,medium,Road Maintenance,,dispatched,21,,True,21.6
+7,pothole,medium,medium,Road Maintenance,,dispatched,21,,True,30.1
+8,pothole,medium,medium,Road Maintenance,,dispatched,21,,True,23.7
+9,pothole,emergency,emergency,Road Maintenance,,emergency,21,,True,15.0
+10,streetlight,high,high,Street Lighting,,dispatched,21,,True,24.7
+11,streetlight,low,low,Street Lighting,,dispatched,21,,True,23.7
+12,streetlight,low,low,Street Lighting,,dispatched,21,,True,25.0
+13,streetlight,medium,medium,Street Lighting,2,duplicate,,,True,6.1
+14,streetlight,medium,medium,Street Lighting,8,duplicate,,,True,6.7
+15,streetlight,medium,medium,Street Lighting,,dispatched,21,,True,22.6
+16,streetlight,emergency,emergency,Street Lighting,,emergency,21,,True,14.0
+17,streetlight,medium,medium,Street Lighting,,dispatched,21,,True,25.1
+18,garbage,low,low,Waste Management,,dispatched,21,,True,24.2
+19,garbage,medium,medium,Waste Management,,dispatched,21,,True,21.9
+20,garbage,medium,medium,Waste Management,,dispatched,21,,True,24.5
+21,garbage,medium,medium,Waste Management,3,duplicate,,,True,6.2
+22,garbage,medium,medium,Waste Management,9,duplicate,,,True,6.5
+23,garbage,low,low,Waste Management,,dispatched,21,,True,23.0
+24,garbage,medium,medium,Waste Management,,dispatched,21,,True,23.1
+25,other,emergency,emergency,Citizen Service Center,,emergency,21,,True,13.5
+26,other,low,low,Citizen Service Center,,dispatched,21,,True,21.7
+27,graffiti,medium,medium,City Cleaning,,dispatched,21,,True,23.6
+28,graffiti,medium,medium,City Cleaning,,dispatched,21,,True,23.4
+29,graffiti,medium,medium,City Cleaning,4,duplicate,,,True,6.5
+30,graffiti,medium,medium,City Cleaning,18,duplicate,,,True,11.2
+31,graffiti,medium,medium,City Cleaning,,dispatched,21,,True,23.5
+32,graffiti,low,low,City Cleaning,,dispatched,21,,True,23.1
+33,fallen_tree,medium,medium,Parks and Trees,,dispatched,21,,True,23.4
+34,fallen_tree,emergency,high,Parks and Trees,,emergency,21,"safety net: found 'power line', urgency high -> emergency",True,11.6
+35,fallen_tree,medium,medium,Parks and Trees,5,duplicate,,,True,10.5
+36,fallen_tree,high,high,Parks and Trees,,dispatched,21,,True,26.6
+37,fallen_tree,medium,medium,Parks and Trees,,dispatched,21,,True,23.2
+38,fallen_tree,medium,medium,Parks and Trees,,dispatched,21,,True,26.2
+39,water_leak,medium,medium,Water Services,,dispatched,21,,True,24.4
+40,water_leak,medium,medium,Water Services,,dispatched,21,,True,25.1
+41,water_leak,medium,medium,Water Services,6,duplicate,,,True,6.7
+42,water_leak,emergency,emergency,Water Services,,emergency,21,,True,14.3
+43,water_leak,medium,medium,Water Services,,dispatched,21,,True,26.1
+44,water_leak,medium,medium,Water Services,15,duplicate,,,True,7.3
+45,noise,medium,medium,Public Order Office,,dispatched,21,,True,22.8
+46,noise,medium,medium,Public Order Office,,dispatched,21,,True,22.6
+47,noise,low,low,Public Order Office,10,duplicate,,,True,14.2
+48,other,low,low,Citizen Service Center,16,duplicate,,,True,12.1
+49,noise,medium,medium,Public Order Office,,dispatched,21,,True,22.4
+50,other,low,low,Citizen Service Center,,dispatched,21,,True,24.9
+51,other,medium,medium,Citizen Service Center,,dispatched,21,,True,22.7
+52,other,medium,medium,Citizen Service Center,16,duplicate,,,True,6.8
+53,other,low,low,Citizen Service Center,,dispatched,21,,True,22.0
+54,other,low,low,Citizen Service Center,,dispatched,21,,True,19.7
+55,other,emergency,emergency,Citizen Service Center,,emergency,21,,True,13.5
+56,other,low,low,Citizen Service Center,,dispatched,21,,True,26.3
+57,other,low,low,Citizen Service Center,,dispatched,21,,True,23.3
+58,pothole,medium,medium,Road Maintenance,12,duplicate,,,True,6.7
+59,streetlight,medium,medium,Street Lighting,20,duplicate,,,True,12.0
+60,garbage,medium,medium,Waste Management,14,duplicate,,,True,6.9
