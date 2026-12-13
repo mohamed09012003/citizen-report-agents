@@ -31,6 +31,24 @@ CATEGORIES = [
 ]
 
 
+# Chart look: validated blue/orange pair, light surface, quiet grid
+BASELINE_COLOR = "#257de0"
+AGENT_COLOR = "#f47230"
+INK = "#191919"
+INK_SOFT = "#666666"
+GRID = "#e7e7e7"
+METRIC_LABELS = {
+    "category_accuracy": "Category correct",
+    "routing_accuracy": "Department correct",
+    "urgency_accuracy": "Urgency exact",
+    "urgency_within_one": "Urgency within 1 level",
+    "duplicate_precision": "Duplicates: precision",
+    "duplicate_recall": "Duplicates: recall",
+    "emergency_precision": "Emergencies: precision",
+    "emergency_recall": "Emergencies: recall",
+}
+
+
 def _ratio(part, total):
     """part / total, or 0.0 if there is nothing to divide by."""
     return round(part / total, 3) if total else 0.0
@@ -166,6 +184,77 @@ def save_confusion(true_values, predicted_values, labels, title, filename):
     ax.set_title(title)
     fig.tight_layout()
     fig.savefig(RESULTS_DIR / filename, dpi=150)
+    plt.close(fig)
+
+
+def save_comparison(reports, baseline, agents):
+    """Grouped bars: baseline vs agents on every shared metric."""
+    base = compute_metrics(reports, baseline)
+    agent = compute_metrics(reports, agents)
+    keys = list(METRIC_LABELS)
+    rows = range(len(keys))
+    height = 0.36
+
+    fig, ax = plt.subplots(figsize=(8, 5.8))
+    for offset, scores, color, name in [
+        (-height / 2, base, BASELINE_COLOR, "Keyword baseline"),
+        (height / 2, agent, AGENT_COLOR, "Agents (qwen2.5:7b)"),
+    ]:
+        values = [scores[k] for k in keys]
+        ax.barh(
+            [i + offset for i in rows],
+            values,
+            height,
+            color=color,
+            edgecolor="white",
+            linewidth=1.5,
+            label=name,
+            zorder=3,
+        )
+        for i, v in zip(rows, values):  # the value at the end of each bar
+            ax.text(
+                v + 0.012, i + offset, f"{v:.2f}", va="center", fontsize=8, color=INK
+            )
+
+    ax.set_yticks(list(rows), [METRIC_LABELS[k] for k in keys], color=INK)
+    ax.invert_yaxis()  # first metric on top
+    ax.set_xlim(0, 1.12)
+    ax.set_xticks([0, 0.25, 0.5, 0.75, 1.0])
+    ax.tick_params(axis="x", colors=INK_SOFT, labelsize=8)
+    ax.tick_params(axis="y", length=0)
+    ax.xaxis.grid(True, color=GRID, linewidth=0.8, zorder=0)
+    for side in ["top", "right", "bottom"]:
+        ax.spines[side].set_visible(False)
+    ax.spines["left"].set_color("#c2c2c2")
+
+    fig.text(
+        0.02,
+        0.965,
+        "Keyword baseline vs agents",
+        fontsize=13,
+        fontweight="bold",
+        color=INK,
+        ha="left",
+    )
+    fig.text(
+        0.02,
+        0.925,
+        f"{len(agents)} labeled reports. One report is worth "
+        f"{100 / len(agents):.1f} points, so small gaps are noise.",
+        fontsize=9,
+        color=INK_SOFT,
+        ha="left",
+    )
+    ax.legend(
+        loc="lower center",
+        bbox_to_anchor=(0.45, -0.13),
+        ncol=2,
+        frameon=False,
+        fontsize=9,
+        labelcolor=INK,
+    )
+    fig.tight_layout(rect=(0, 0.02, 1, 0.9))
+    fig.savefig(RESULTS_DIR / "comparison.png", dpi=150, facecolor="white")
     plt.close(fig)
 
 
@@ -306,6 +395,7 @@ def main():
             "Category: agents vs labels",
             "confusion_category.png",
         )
+        save_comparison(reports, baseline, agents)
 
 
 if __name__ == "__main__":
