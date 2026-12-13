@@ -6,6 +6,10 @@ from pathlib import Path
 os.environ["CITY_DB"] = str(Path(__file__).resolve().parent.parent / "data" / "eval.db")
 
 import pandas as pd  # noqa: E402
+from baseline import classify  # noqa: E402
+from database import DATA_DIR, PROJECT_ROOT, reset_database  # noqa: E402
+
+RESULTS_DIR = PROJECT_ROOT / "results"
 
 URGENCY_ORDER = ["low", "medium", "high", "emergency"]
 
@@ -48,36 +52,28 @@ def compute_metrics(truth, results):
     }
 
 
+def load_reports():
+    """The 60 labeled reports."""
+    return pd.read_csv(DATA_DIR / "reports.csv", encoding="utf-8-sig")
+
+
+def run_baseline(reports):
+    """Run the keyword baseline on every report and return a results table."""
+    rows = []
+    for _, r in reports.iterrows():
+        reset_database()  # every report sees only the 20 seed tickets
+        rows.append({"id": r["id"], **classify(r["text"], r["street"])})
+    return pd.DataFrame(rows)
+
+
 if __name__ == "__main__":
-    # Tiny fake data: we can work out the right answers by hand
-    truth = pd.DataFrame(
-        {
-            "id": [1, 2, 3, 4],
-            "category": ["pothole", "pothole", "garbage", "other"],
-            "urgency": ["high", "high", "medium", "emergency"],
-            "department": [
-                "Road Maintenance",
-                "Road Maintenance",
-                "Waste Management",
-                "Citizen Service Center",
-            ],
-            "duplicate_of": [None, 7, None, None],
-            "is_emergency": [0, 0, 0, 1],
-        }
+    reports = load_reports()
+    baseline = run_baseline(reports)
+
+    RESULTS_DIR.mkdir(exist_ok=True)
+    baseline.to_csv(
+        RESULTS_DIR / "baseline_results.csv", index=False, encoding="utf-8-sig"
     )
-    results = pd.DataFrame(
-        {
-            "id": [1, 2, 3, 4],
-            "category": ["pothole", "pothole", "garbage", "garbage"],
-            "urgency": ["high", "medium", "medium", "high"],
-            "department": [
-                "Road Maintenance",
-                "Road Maintenance",
-                "Waste Management",
-                "Waste Management",
-            ],
-            "duplicate_of": [None, 7, None, None],
-        }
-    )
-    for name, value in compute_metrics(truth, results).items():
+
+    for name, value in compute_metrics(reports, baseline).items():
         print(f"{name:22} {value}")

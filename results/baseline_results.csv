@@ -1,0 +1,61 @@
+﻿id,category,urgency,department,duplicate_of
+1,pothole,high,Road Maintenance,
+2,pothole,low,Road Maintenance,
+3,pothole,high,Road Maintenance,
+4,pothole,medium,Road Maintenance,1.0
+5,pothole,high,Road Maintenance,7.0
+6,pothole,medium,Road Maintenance,
+7,pothole,medium,Road Maintenance,
+8,pothole,medium,Road Maintenance,
+9,pothole,emergency,Road Maintenance,
+10,streetlight,high,Street Lighting,
+11,streetlight,low,Street Lighting,
+12,streetlight,medium,Street Lighting,
+13,streetlight,medium,Street Lighting,2.0
+14,streetlight,medium,Street Lighting,8.0
+15,streetlight,medium,Street Lighting,
+16,streetlight,emergency,Street Lighting,
+17,streetlight,medium,Street Lighting,
+18,garbage,medium,Waste Management,
+19,garbage,medium,Waste Management,
+20,garbage,medium,Waste Management,
+21,garbage,medium,Waste Management,3.0
+22,other,medium,Citizen Service Center,
+23,other,medium,Citizen Service Center,
+24,garbage,medium,Waste Management,
+25,garbage,emergency,Waste Management,
+26,other,medium,Citizen Service Center,
+27,graffiti,medium,City Cleaning,
+28,graffiti,medium,City Cleaning,
+29,graffiti,medium,City Cleaning,4.0
+30,graffiti,medium,City Cleaning,18.0
+31,graffiti,medium,City Cleaning,
+32,graffiti,low,City Cleaning,
+33,fallen_tree,medium,Parks and Trees,
+34,fallen_tree,emergency,Parks and Trees,
+35,fallen_tree,medium,Parks and Trees,5.0
+36,fallen_tree,medium,Parks and Trees,
+37,fallen_tree,high,Parks and Trees,
+38,fallen_tree,medium,Parks and Trees,
+39,water_leak,low,Water Services,
+40,water_leak,medium,Water Services,
+41,water_leak,medium,Water Services,6.0
+42,water_leak,emergency,Water Services,
+43,water_leak,medium,Water Services,
+44,water_leak,medium,Water Services,15.0
+45,other,medium,Citizen Service Center,
+46,noise,medium,Public Order Office,
+47,noise,medium,Public Order Office,10.0
+48,noise,medium,Public Order Office,
+49,other,medium,Citizen Service Center,
+50,other,medium,Citizen Service Center,
+51,other,medium,Citizen Service Center,
+52,other,medium,Citizen Service Center,16.0
+53,other,medium,Citizen Service Center,
+54,other,medium,Citizen Service Center,
+55,other,emergency,Citizen Service Center,
+56,other,medium,Citizen Service Center,
+57,garbage,medium,Waste Management,19.0
+58,pothole,medium,Road Maintenance,12.0
+59,streetlight,medium,Street Lighting,20.0
+60,garbage,medium,Waste Management,14.0
