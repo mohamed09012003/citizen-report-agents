@@ -138,6 +138,17 @@ def page_report():
         show_result(st.session_state.result)
 
 
+def show_queue(title, rows, box, empty_text):
+    """List the tickets that need a human; box is st.error or st.warning."""
+    st.subheader(title)
+    if rows.empty:
+        st.success(empty_text)
+    for row in rows.itertuples():
+        box(
+            f"**#{row.ticket_id}** {row.category} on **{row.street}**: {row.description}"
+        )
+
+
 def page_dashboard():
     st.title("Operator dashboard")
 
@@ -152,6 +163,22 @@ def page_dashboard():
     cols[2].metric("Needs review", int((tickets["status"] == "review").sum()))
     cols[3].metric("Fixed", int((tickets["status"] == "fixed").sum()))
     cols[4].metric("Free crews", f"{int(crews['available'].sum())} / {len(crews)}")
+
+    left, right = st.columns(2)
+    with left:
+        show_queue(
+            "Emergency queue",
+            tickets[tickets["status"] == "escalated"],
+            st.error,
+            "No emergencies waiting.",
+        )
+    with right:
+        show_queue(
+            "Needs manual review",
+            tickets[tickets["status"] == "review"],
+            st.warning,
+            "Nothing to review.",
+        )
 
     st.subheader("All tickets")
     st.dataframe(tickets, hide_index=True, width="stretch")
