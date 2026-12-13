@@ -7,6 +7,11 @@ from pathlib import Path
 os.environ["CITY_DB"] = str(Path(__file__).resolve().parent.parent / "data" / "eval.db")
 
 import pandas as pd  # noqa: E402
+import matplotlib  # noqa: E402
+
+matplotlib.use("Agg")  # draw to files, no window
+import matplotlib.pyplot as plt  # noqa: E402
+from sklearn.metrics import confusion_matrix  # noqa: E402
 from baseline import classify  # noqa: E402
 from database import DATA_DIR, PROJECT_ROOT, reset_database, department_for_category  # noqa: E402
 from pipeline import process_report  # noqa: E402
@@ -14,6 +19,16 @@ from pipeline import process_report  # noqa: E402
 RESULTS_DIR = PROJECT_ROOT / "results"
 AGENT_FILE = RESULTS_DIR / "agent_results.csv"
 URGENCY_ORDER = ["low", "medium", "high", "emergency"]
+CATEGORIES = [
+    "pothole",
+    "streetlight",
+    "garbage",
+    "graffiti",
+    "fallen_tree",
+    "water_leak",
+    "noise",
+    "other",
+]
 
 
 def _ratio(part, total):
@@ -133,6 +148,25 @@ def save_mistakes(reports, agents):
         RESULTS_DIR / "agent_mistakes.csv", index=False, encoding="utf-8-sig"
     )
     return mistakes
+
+
+def save_confusion(true_values, predicted_values, labels, title, filename):
+    """Draw a confusion matrix (true label vs agent answer) and save it as a PNG."""
+    grid = confusion_matrix(true_values, predicted_values, labels=labels)
+    fig, ax = plt.subplots(figsize=(6.5, 5.5))
+    ax.imshow(grid, cmap="Blues")
+    ax.set_xticks(range(len(labels)), labels, rotation=45, ha="right")
+    ax.set_yticks(range(len(labels)), labels)
+    for i in range(len(labels)):
+        for j in range(len(labels)):
+            color = "white" if grid[i, j] > grid.max() / 2 else "black"
+            ax.text(j, i, grid[i, j], ha="center", va="center", color=color)
+    ax.set_xlabel("Agents said")
+    ax.set_ylabel("True label")
+    ax.set_title(title)
+    fig.tight_layout()
+    fig.savefig(RESULTS_DIR / filename, dpi=150)
+    plt.close(fig)
 
 
 def load_reports():
@@ -256,6 +290,22 @@ def main():
         print("\nSaved results/metrics.csv and results/metrics.md")
         mistakes = save_mistakes(reports, agents)
         print(f"{len(mistakes)} reports with a mistake -> results/agent_mistakes.csv")
+
+        both = reports.merge(agents, on="id", suffixes=("_true", "_pred"))
+        save_confusion(
+            both["urgency_true"],
+            both["urgency_pred"],
+            URGENCY_ORDER,
+            "Urgency: agents vs labels",
+            "confusion_urgency.png",
+        )
+        save_confusion(
+            both["category_true"],
+            both["category_pred"],
+            CATEGORIES,
+            "Category: agents vs labels",
+            "confusion_category.png",
+        )
 
 
 if __name__ == "__main__":
