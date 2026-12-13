@@ -1,3 +1,4 @@
+import argparse
 import os
 from pathlib import Path
 
@@ -11,7 +12,7 @@ from database import DATA_DIR, PROJECT_ROOT, reset_database, department_for_cate
 from pipeline import process_report  # noqa: E402
 
 RESULTS_DIR = PROJECT_ROOT / "results"
-
+AGENT_FILE = RESULTS_DIR / "agent_results.csv"
 URGENCY_ORDER = ["low", "medium", "high", "emergency"]
 
 
@@ -99,14 +100,75 @@ def run_agents_on_report(report):
     return result_to_row(report["id"], result)
 
 
-if __name__ == "__main__":
-    reports = load_reports()
-    baseline = run_baseline(reports)
+def append_row(row):
+    """Add one result row to the agent results file (creates it with a header)."""
+    RESULTS_DIR.mkdir(exist_ok=True)
+    pd.DataFrame([row]).to_csv(
+        AGENT_FILE,
+        mode="a",
+        header=not AGENT_FILE.exists(),
+        index=False,
+        encoding="utf-8-sig",
+    )
 
+
+def finished_ids():
+    """IDs of the reports that already have a result (for resuming)."""
+    if not AGENT_FILE.exists():
+        return set()
+    return set(pd.read_csv(AGENT_FILE, encoding="utf-8-sig")["id"])
+
+
+def run_agents(reports, limit=None):
+    """Run the agents on every report that has no result yet."""
+    todo = reports[~reports["id"].isin(finished_ids())]
+    if limit:
+        todo = todo.head(limit)
+    for i, (_, report) in enumerate(todo.iterrows(), start=1):
+        row = run_agents_on_report(report)
+        append_row(row)  # saved immediately, so a crash loses nothing
+        print(
+            f"[{i}/{len(todo)}] report {row['id']}: {row['outcome']} "
+            f"{row['category']}/{row['urgency']} ({row['seconds']}s)"
+        )
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Compare the keyword baseline with the agents"
+    )
+    parser.add_argument("--limit", type=int, help="run at most this many new reports")
+    parser.add_argument(
+        "--fresh", action="store_true", help="delete old agent results first"
+    )
+    parser.add_argument(
+        "--report-only", action="store_true", help="only compute the numbers"
+    )
+    args = parser.parse_args()
+
+    reports = load_reports()
+
+    baseline = run_baseline(reports)
     RESULTS_DIR.mkdir(exist_ok=True)
     baseline.to_csv(
         RESULTS_DIR / "baseline_results.csv", index=False, encoding="utf-8-sig"
     )
 
+    if args.fresh and AGENT_FILE.exists():
+        AGENT_FILE.unlink()
+    if not args.report_only:
+        run_agents(reports, args.limit)
+
+    print("\nBaseline:")
     for name, value in compute_metrics(reports, baseline).items():
-        print(f"{name:22} {value}")
+        print(f"  {name:22} {value}")
+
+    if AGENT_FILE.exists():
+        agents = pd.read_csv(AGENT_FILE, encoding="utf-8-sig")
+        print(f"\nAgents ({len(agents)} reports):")
+        for name, value in compute_metrics(reports, agents).items():
+            print(f"  {name:22} {value}")
+
+
+if __name__ == "__main__":
+    main()

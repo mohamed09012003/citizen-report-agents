@@ -1,0 +1,3 @@
+﻿id,category,urgency,ai_urgency,department,duplicate_of,outcome,ticket_id,fallbacks,used_duplicate_check,seconds
+1,pothole,high,high,Road Maintenance,,dispatched,21,,True,23.8
+2,pothole,medium,medium,Road Maintenance,,dispatched,21,,True,17.8
