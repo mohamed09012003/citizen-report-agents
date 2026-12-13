@@ -71,6 +71,50 @@ def show_step(name, info):
         st.write(info)
 
 
+OUTCOME_TEXT = {
+    "dispatched": "Ticket created and the nearest free crew assigned",
+    "duplicate": "Already known: no new ticket needed",
+    "emergency": "Emergency: escalated to a human",
+    "manual_review": "Sent to manual review",
+}
+
+
+def show_result(result):
+    """Draw the outcome of one report: tiles, the reply, and what the agents did."""
+    st.subheader(OUTCOME_TEXT.get(result["outcome"], str(result["outcome"])))
+
+    cols = st.columns(5)
+    cols[0].metric("Category", result["category"] or "-")
+    cols[1].metric("Urgency", result["urgency"] or "-")
+    if result["outcome"] == "duplicate":
+        cols[2].metric("Duplicate of", f"#{result['duplicate_of']}")
+    else:
+        cols[2].metric(
+            "Ticket", f"#{result['ticket_id']}" if result["ticket_id"] else "-"
+        )
+    cols[3].metric("Crew", result["crew"] or "none")
+    cols[4].metric("Time", f"{result['seconds']} s")
+
+    if result["outcome"] == "emergency":
+        st.error("Emergency: a human takes over. No crew was assigned automatically.")
+
+    if result["reply"]:
+        with st.chat_message("assistant"):
+            st.write(result["reply"])
+
+    with st.expander("What the agents did"):
+        for call in result["tool_calls"]:
+            st.markdown(f"**{call['tool']}** `{call['args']}`")
+            st.caption(call["result"])
+        if result["fallbacks"]:
+            st.warning(
+                "Python corrected the AI:\n"
+                + "\n".join(f"- {note}" for note in result["fallbacks"])
+            )
+        else:
+            st.success("No fallbacks: the AI's decisions were accepted as they were.")
+
+
 def page_report():
     st.title("Report a problem")
     st.selectbox("Demo reports", list(DEMOS), key="demo", on_change=load_demo)
@@ -91,7 +135,7 @@ def page_report():
             st.session_state.result = result  # survives the next rerun
 
     if "result" in st.session_state:  # shown on every rerun until replaced
-        st.write("Outcome:", st.session_state.result["outcome"])
+        show_result(st.session_state.result)
 
 
 def page_dashboard():
