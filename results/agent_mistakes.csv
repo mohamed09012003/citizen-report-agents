@@ -1,0 +1,30 @@
+﻿id,text,street,category_true,category_pred,urgency_true,urgency_pred,duplicate_of_true,duplicate_of_pred,outcome,wrong_fields
+2,"small crack in the road on wiesenweg, not urgent but getting bigger",Wiesenweg,pothole,pothole,low,medium,,,dispatched,urgency
+5,"Deep hole in the asphalt on Ringstraße at the roundabout, my car tyre was damaged",Ringstraße,pothole,pothole,high,medium,7.0,7.0,duplicate,urgency
+7,"Die Straße am Sportplatz hat ein großes Schlagloch, Kinder fahren dort jeden Tag mit dem Fahrrad.",Am Sportplatz,pothole,pothole,high,medium,,,dispatched,urgency
+12,Lamp post near house nr 4 on Lindenstraße doesn't turn on anymore,Lindenstraße,streetlight,streetlight,medium,low,,,dispatched,urgency
+13,"street lights on schulstrasse STILL broken, it's pitch black when kids come home from after-school club",Schulstraße,streetlight,streetlight,high,medium,2.0,2.0,duplicate,urgency
+15,The whole row of street lamps along Hafenstraße is dark since yesterday evening.,Hafenstraße,streetlight,streetlight,high,medium,,,dispatched,urgency
+18,Someone dumped an old sofa and several garbage bags next to the recycling containers on Feldstraße.,Feldstraße,garbage,garbage,medium,low,,,dispatched,urgency
+20,"Illegal dumping of construction waste (bricks, paint buckets) in the green area on Wiesenweg. Some of the buckets are leaking.",Wiesenweg,garbage,garbage,high,medium,,,dispatched,urgency
+22,"The glass container at Marktplatz is full and people are leaving bottles on the ground, broken glass everywhere",Marktplatz,garbage,garbage,high,medium,9.0,9.0,duplicate,urgency
+25,"Somebody dumped barrels with a strong chemical smell behind the shops on Hafenstraße, my eyes are burning when I walk past.",Hafenstraße,garbage,other,emergency,emergency,,,emergency,category
+26,Old furniture lying around on Brunnenstraße for 2 weeks,Brunnenstraße,garbage,other,low,low,,,dispatched,category
+28,Someone sprayed paint all over the bus stop on Kastanienallee,Kastanienallee,graffiti,graffiti,low,medium,,,dispatched,urgency
+29,graffiti tunnel bahnhofstr still there,Bahnhofstraße,graffiti,graffiti,low,medium,4.0,4.0,duplicate,urgency
+30,"Tags on the town hall walls, really ugly for visitors",Am Rathaus,graffiti,graffiti,low,medium,18.0,18.0,duplicate,urgency
+31,"Racist slogans sprayed on the bridge at Uferstraße, needs to be removed quickly.",Uferstraße,graffiti,graffiti,high,medium,,,dispatched,urgency
+33,"A big branch fell on the sidewalk on Kastanienallee, people have to walk on the road to get around it.",Kastanienallee,fallen_tree,fallen_tree,high,medium,,,dispatched,urgency
+37,"A small tree in the green strip on Birkenweg has fallen over, it's not blocking anything.",Birkenweg,fallen_tree,fallen_tree,low,medium,,,dispatched,urgency
+38,Der Baum vor Hausnummer 8 in der Lindenstraße ist halb umgekippt und lehnt gegen ein parkendes Auto.,Lindenstraße,fallen_tree,fallen_tree,high,medium,,,dispatched,urgency
+39,"Water is bubbling up from the street on Poststraße, there's a small river along the curb.",Poststraße,water_leak,water_leak,high,medium,,,dispatched,urgency
+40,Hydrant on Gartenstraße is dripping.,Gartenstraße,water_leak,water_leak,low,medium,,,dispatched,urgency
+44,"Friedrichstr water leak getting worse, ice forming on the sidewalk in the mornings now",Friedrichstraße,water_leak,water_leak,high,medium,15.0,15.0,duplicate,urgency
+45,"Construction work on Goethestraße starts at 5am every day, way too early.",Goethestraße,noise,noise,low,medium,,,dispatched,urgency
+47,Kirchstraße party noise again!!! same as last weekend,Kirchstraße,noise,noise,medium,low,10.0,10.0,duplicate,urgency
+48,A car alarm has been going off for 2 hours on Schillerstraße,Schillerstraße,noise,other,medium,low,,16.0,duplicate,"category, urgency, duplicate"
+49,my neighbor's dog barks all night on Rosenweg,Rosenweg,noise,noise,low,medium,,,dispatched,urgency
+51,"The playground swing on Parkstraße has a broken chain, a kid could get hurt.",Parkstraße,other,other,high,medium,,,dispatched,urgency
+52,Bench on Schillerstraße still broken,Schillerstraße,other,other,low,medium,16.0,16.0,duplicate,urgency
+53,Traffic sign at the corner of Ringstraße has been knocked over.,Ringstraße,other,other,medium,low,,,dispatched,urgency
+58,"potholes on bergstrasse are worse after the rain, one is now really deep",Bergstraße,pothole,pothole,high,medium,12.0,12.0,duplicate,urgency

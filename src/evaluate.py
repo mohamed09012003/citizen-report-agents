@@ -97,6 +97,44 @@ def save_metrics(reports, baseline, agents):
     (RESULTS_DIR / "metrics.md").write_text("\n".join(lines), encoding="utf-8")
 
 
+def save_mistakes(reports, agents):
+    """Write every report where the agents disagree with the label to a CSV."""
+    df = reports.merge(agents, on="id", suffixes=("_true", "_pred"))
+
+    same_duplicate = (df["duplicate_of_true"] == df["duplicate_of_pred"]) | (
+        df["duplicate_of_true"].isna() & df["duplicate_of_pred"].isna()
+    )
+    wrong = pd.DataFrame(
+        {
+            "category": df["category_true"] != df["category_pred"],
+            "urgency": df["urgency_true"] != df["urgency_pred"],
+            "duplicate": ~same_duplicate,
+        }
+    )
+    df["wrong_fields"] = wrong.apply(
+        lambda row: ", ".join(row.index[row.values]), axis=1
+    )
+
+    mistakes = df[wrong.any(axis=1)]
+    columns = [
+        "id",
+        "text",
+        "street",
+        "category_true",
+        "category_pred",
+        "urgency_true",
+        "urgency_pred",
+        "duplicate_of_true",
+        "duplicate_of_pred",
+        "outcome",
+        "wrong_fields",
+    ]
+    mistakes[columns].to_csv(
+        RESULTS_DIR / "agent_mistakes.csv", index=False, encoding="utf-8-sig"
+    )
+    return mistakes
+
+
 def load_reports():
     """The 60 labeled reports."""
     return pd.read_csv(DATA_DIR / "reports.csv", encoding="utf-8-sig")
@@ -216,6 +254,8 @@ def main():
             print(f"  {name:36} {value}")
         save_metrics(reports, baseline, agents)
         print("\nSaved results/metrics.csv and results/metrics.md")
+        mistakes = save_mistakes(reports, agents)
+        print(f"{len(mistakes)} reports with a mistake -> results/agent_mistakes.csv")
 
 
 if __name__ == "__main__":
