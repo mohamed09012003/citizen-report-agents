@@ -1,13 +1,13 @@
 import sqlite3
 from pathlib import Path
 from datetime import date
-
+import os
 import pandas as pd
 
 # Paths work no matter where you run the script from
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = PROJECT_ROOT / "data"
-DB_PATH = DATA_DIR / "city.db"
+DB_PATH = Path(os.environ.get("CITY_DB", DATA_DIR / "city.db"))
 
 
 def department_for_category(category):
