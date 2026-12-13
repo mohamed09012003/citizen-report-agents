@@ -282,9 +282,57 @@ def page_results():
         st.dataframe(mistakes, hide_index=True, width="stretch")
 
 
+PIPELINE = r"""
+digraph {
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, penwidth=1.5];
+  edge [fontname="Helvetica", fontsize=10];
+
+  report   [label="Citizen report\n(free text + street)", fillcolor="#f2f2f2", color="#999999"];
+  intake   [label="1. Intake agent (AI)\nunderstands the report", fillcolor="#cce3fd", color="#257de0"];
+  triage   [label="2. Triage agent (AI)\ncategory, urgency, duplicate?\ntool: find_similar_tickets", fillcolor="#cce3fd", color="#257de0"];
+  safety   [label="Safety net (Python)\nemergency keywords", fillcolor="#fcd9c4", color="#f47230"];
+  escalate [label="Emergency: ticket 'escalated'\nno crew, a human takes over\nreply starts with 'call 112'", fillcolor="#f9d3d3", color="#dc3c3d"];
+  dup      [label="Duplicate check (Python)\nopen ticket, same street\nand category?", fillcolor="#fcd9c4", color="#f47230"];
+  known    [label="Duplicate: no new ticket", fillcolor="#f2f2f2", color="#999999"];
+  dispatch [label="3. Dispatch agent (AI)\ntools: get_categories,\nget_available_crews, create_ticket", fillcolor="#cce3fd", color="#257de0"];
+  verify   [label="Ticket check (Python)\nreads the ticket number from the\ntool result, else fallback dispatch", fillcolor="#fcd9c4", color="#f47230"];
+  reply    [label="4. Reply agent (AI)\nwrites the message", fillcolor="#cce3fd", color="#257de0"];
+  review   [label="Manual review: ticket 'review'\nwhen an agent fails", fillcolor="#f9d3d3", color="#dc3c3d"];
+
+  report -> intake -> triage -> safety;
+  safety -> escalate [label="emergency"];
+  safety -> dup [label="no emergency"];
+  dup -> known [label="confirmed"];
+  dup -> dispatch [label="new problem"];
+  dispatch -> verify -> reply;
+  intake -> review [style=dashed, label="fails"];
+  triage -> review [style=dashed];
+}
+"""
+
+
 def page_how():
     st.title("How it works")
-    st.write("Coming later.")
+    st.graphviz_chart(PIPELINE, width="stretch")
+    st.caption("Blue: AI agents. Orange: plain Python rules. Red: a human takes over.")
+
+    left, right = st.columns(2)
+    left.markdown(
+        "**The AI decides**\n"
+        "- what the report means\n"
+        "- the category and the urgency\n"
+        "- whether it looks like a duplicate\n"
+        "- which crew to ask for\n"
+        "- the wording of the reply"
+    )
+    right.markdown(
+        "**Python decides**\n"
+        "- whether it is an emergency (keywords)\n"
+        "- whether a duplicate claim is true\n"
+        "- the real ticket number (from the tool result)\n"
+        "- what gets saved, and the fallbacks\n"
+        "- the 'call 112' line"
+    )
 
 
 PAGES = {
