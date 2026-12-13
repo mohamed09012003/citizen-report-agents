@@ -6,8 +6,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
 import streamlit as st  # noqa: E402
-
-from database import DB_PATH, get_connection, reset_database  # noqa: E402
+import pandas as pd
+from database import DB_PATH, get_connection, mark_fixed, reset_database  # noqa: E402
 from pipeline import process_report  # noqa: E402
 
 st.set_page_config(page_title="CityFix AI", layout="wide")
@@ -140,7 +140,36 @@ def page_report():
 
 def page_dashboard():
     st.title("Operator dashboard")
-    st.write("Coming later.")
+
+    conn = get_connection()
+    tickets = pd.read_sql_query("SELECT * FROM tickets ORDER BY ticket_id DESC", conn)
+    crews = pd.read_sql_query("SELECT name, available FROM crews", conn)
+    conn.close()
+
+    cols = st.columns(5)
+    cols[0].metric("Open", int((tickets["status"] == "open").sum()))
+    cols[1].metric("Escalated", int((tickets["status"] == "escalated").sum()))
+    cols[2].metric("Needs review", int((tickets["status"] == "review").sum()))
+    cols[3].metric("Fixed", int((tickets["status"] == "fixed").sum()))
+    cols[4].metric("Free crews", f"{int(crews['available'].sum())} / {len(crews)}")
+
+    st.subheader("All tickets")
+    st.dataframe(tickets, hide_index=True, width="stretch")
+
+    st.subheader("Mark a ticket as fixed")
+    unfixed = tickets[tickets["status"] != "fixed"]
+    labels = {
+        row.ticket_id: f"#{row.ticket_id} {row.category} on {row.street} ({row.status})"
+        for row in unfixed.itertuples()
+    }
+    if not labels:
+        st.info("Every ticket is fixed.")
+    else:
+        chosen = st.selectbox("Ticket", list(labels), format_func=labels.get)
+        if st.button("Mark as fixed"):
+            mark_fixed(int(chosen))
+            st.toast(f"Ticket #{chosen} fixed. The crew is free again.")
+            st.rerun()  # redraw the page with the new data
 
 
 def page_results():

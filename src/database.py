@@ -136,6 +136,21 @@ def get_ticket(ticket_id):
     return dict(row) if row else None
 
 
+def mark_fixed(ticket_id):
+    """Close a ticket and make its crew available again."""
+    conn = get_connection()
+    row = conn.execute(
+        "SELECT crew FROM tickets WHERE ticket_id = ?", (ticket_id,)
+    ).fetchone()
+    conn.execute(
+        "UPDATE tickets SET status = 'fixed' WHERE ticket_id = ?", (ticket_id,)
+    )
+    if row and row["crew"]:
+        conn.execute("UPDATE crews SET available = 1 WHERE name = ?", (row["crew"],))
+    conn.commit()
+    conn.close()
+
+
 def reset_database():
     """Delete the database and rebuild it from the CSV files (the starting state)."""
     if DB_PATH.exists():
