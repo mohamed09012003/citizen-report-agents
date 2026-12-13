@@ -256,6 +256,7 @@ def _process(report_text, street, on_step=None):
             result["department"],
             "escalated",
         )
+        result["duplicate_of"] = None  # emergencies skip the duplicate check
         result["outcome"] = "emergency"
         step("emergency", f"Ticket #{result['ticket_id']} escalated to a human")
         return _finish(result, start)
@@ -321,14 +322,15 @@ def _process(report_text, street, on_step=None):
     return _finish(result, start)
 
 
-def process_report(report_text, street, on_step=None, with_reply=True):
+def process_report(report_text, street, on_step=None, with_reply=True, log=True):
     """Run one citizen report through all agents and return what happened."""
     start = time.time()
     result = _process(report_text, street, on_step)  # intake, triage, rules, dispatch
     if with_reply:
         _add_reply(result, on_step)
     _finish(result, start)  # seconds now include the reply
-    log_decision(result)
+    if log:
+        log_decision(result)
     return result
 
 

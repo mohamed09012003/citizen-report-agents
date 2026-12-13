@@ -7,7 +7,8 @@ os.environ["CITY_DB"] = str(Path(__file__).resolve().parent.parent / "data" / "e
 
 import pandas as pd  # noqa: E402
 from baseline import classify  # noqa: E402
-from database import DATA_DIR, PROJECT_ROOT, reset_database  # noqa: E402
+from database import DATA_DIR, PROJECT_ROOT, reset_database, department_for_category  # noqa: E402
+from pipeline import process_report  # noqa: E402
 
 RESULTS_DIR = PROJECT_ROOT / "results"
 
@@ -64,6 +65,38 @@ def run_baseline(reports):
         reset_database()  # every report sees only the 20 seed tickets
         rows.append({"id": r["id"], **classify(r["text"], r["street"])})
     return pd.DataFrame(rows)
+
+
+def result_to_row(report_id, result):
+    """Flatten the pipeline's result dict into one row of the results table."""
+    category = result["category"]
+    department = result["department"]
+    if department is None and category:  # duplicates create no ticket, so derive it
+        department = department_for_category(category)
+    return {
+        "id": report_id,
+        "category": category,
+        "urgency": result["urgency"],
+        "ai_urgency": result["ai_urgency"],  # before the safety net
+        "department": department,
+        "duplicate_of": result["duplicate_of"],
+        "outcome": result["outcome"],
+        "ticket_id": result["ticket_id"],
+        "fallbacks": " | ".join(result["fallbacks"]),
+        "used_duplicate_check": any(
+            call["tool"] == "find_similar_tickets" for call in result["tool_calls"]
+        ),
+        "seconds": result["seconds"],
+    }
+
+
+def run_agents_on_report(report):
+    """Run the full agent pipeline on one labeled report (no reply, no log file)."""
+    reset_database()  # every report sees only the 20 seed tickets
+    result = process_report(
+        report["text"], report["street"], with_reply=False, log=False
+    )
+    return result_to_row(report["id"], result)
 
 
 if __name__ == "__main__":
