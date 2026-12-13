@@ -248,9 +248,38 @@ def page_dashboard():
             st.rerun()  # redraw the page with the new data
 
 
+RESULTS_DIR = Path(__file__).resolve().parent / "results"
+
+
 def page_results():
     st.title("Evaluation results")
-    st.write("Coming later.")
+    metrics_file = RESULTS_DIR / "metrics.md"
+    if not metrics_file.exists():
+        st.warning("No results yet. Run `python src/evaluate.py` first.")
+        return
+
+    # metrics.md starts with its own heading, which the page title already covers
+    st.markdown("\n".join(metrics_file.read_text(encoding="utf-8").splitlines()[1:]))
+
+    st.subheader("Baseline vs agents")
+    st.image(str(RESULTS_DIR / "comparison.png"), width="stretch")
+    st.caption(
+        "Both systems are close on most metrics. The agents' advantage is not "
+        "accuracy: they also create tickets, assign crews and write the reply."
+    )
+
+    st.subheader("Where the agents go wrong")
+    left, right = st.columns(2)
+    left.image(str(RESULTS_DIR / "confusion_urgency.png"), width="stretch")
+    right.image(str(RESULTS_DIR / "confusion_category.png"), width="stretch")
+    st.caption(
+        "Urgency is the weak spot: the agents lean towards 'medium'. "
+        "Category mistakes all fall into the catch-all 'other'."
+    )
+
+    with st.expander("Every report where the agents were wrong"):
+        mistakes = pd.read_csv(RESULTS_DIR / "agent_mistakes.csv", encoding="utf-8-sig")
+        st.dataframe(mistakes, hide_index=True, width="stretch")
 
 
 def page_how():
