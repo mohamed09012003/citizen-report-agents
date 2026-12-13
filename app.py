@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 import streamlit as st  # noqa: E402
 
 from database import DB_PATH, get_connection, reset_database  # noqa: E402
+from pipeline import process_report  # noqa: E402
 
 st.set_page_config(page_title="CityFix AI", layout="wide")
 
@@ -59,6 +60,17 @@ def load_demo():
         st.session_state.report_street = street
 
 
+def show_step(name, info):
+    """Called by the pipeline after each step: draw it inside the status box."""
+    st.markdown(f"**{name.capitalize()}**")
+    if hasattr(info, "model_dump"):  # an agent's form (a Pydantic object)
+        st.json(info.model_dump())
+    elif isinstance(info, dict):
+        st.json(info)
+    else:
+        st.write(info)
+
+
 def page_report():
     st.title("Report a problem")
     st.selectbox("Demo reports", list(DEMOS), key="demo", on_change=load_demo)
@@ -67,10 +79,19 @@ def page_report():
     send = st.button("Send report", type="primary")
 
     if send:
-        st.info(
-            f"Would send: '{st.session_state.report_text}' "
-            f"on {st.session_state.report_street}"
-        )
+        text = st.session_state.report_text.strip()
+        if not text:
+            st.warning("Please describe the problem first.")
+        else:
+            with st.status("The agents are working...", expanded=True) as status:
+                result = process_report(
+                    text, st.session_state.report_street, on_step=show_step
+                )
+                status.update(label="Done", state="complete")
+            st.session_state.result = result  # survives the next rerun
+
+    if "result" in st.session_state:  # shown on every rerun until replaced
+        st.write("Outcome:", st.session_state.result["outcome"])
 
 
 def page_dashboard():
